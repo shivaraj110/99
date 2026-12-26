@@ -186,18 +186,40 @@ end
 --- @class ClaudeCodeProvider : _99.Providers.BaseProvider
 local ClaudeCodeProvider = setmetatable({}, { __index = BaseProvider })
 
+--- acceptEdits lets claude write files in the cwd and tmp_dir. Anything else
+--- follows the user's own claude permission settings, and is denied if it would
+--- prompt. Widen it with provider_extra_args, e.g. { "--allowedTools", "Bash" }
+---
 --- @param query string
 --- @param context _99.Prompt
 --- @return string[]
 function ClaudeCodeProvider._build_command(_, query, context)
   return {
     "claude",
-    "--dangerously-skip-permissions",
+    "--permission-mode",
+    "acceptEdits",
+    "--no-session-persistence",
+    -- --add-dir takes a list, so it must be followed by another flag and never
+    -- by the query
+    "--add-dir",
+    vim.fn.fnamemodify(context.tmp_file, ":p:h"),
     "--model",
     context.model,
     "--print",
     query,
   }
+end
+
+--- claude refuses to overwrite an existing file it has not read, and our prompts
+--- tell it to never read TEMP_FILE.  So remove the empty placeholder and let
+--- claude create the file.
+---
+--- @param query string
+--- @param context _99.Prompt
+--- @param observer _99.Providers.Observer
+function ClaudeCodeProvider:make_request(query, context, observer)
+  vim.fn.delete(context.tmp_file)
+  BaseProvider.make_request(self, query, context, observer)
 end
 
 --- @return string
@@ -207,7 +229,7 @@ end
 
 --- @return string
 function ClaudeCodeProvider._get_default_model()
-  return "claude-sonnet-4-5"
+  return "sonnet"
 end
 
 -- TODO: the claude CLI has no way to list available models.
@@ -217,14 +239,16 @@ end
 -- See https://github.com/anthropics/claude-code/issues/12612
 function ClaudeCodeProvider.fetch_models(callback)
   callback({
-    "claude-opus-4-6",
-    "claude-sonnet-4-5",
-    "claude-haiku-4-5",
-    "claude-opus-4-5",
-    "claude-opus-4-1",
-    "claude-sonnet-4-0",
-    "claude-opus-4-0",
-    "claude-3-7-sonnet-latest",
+    -- aliases, these always point to the latest model
+    "sonnet",
+    "opus",
+    "haiku",
+    "fable",
+    -- pinned versions
+    "claude-sonnet-5-6",
+    "claude-opus-5-6",
+    "claude-haiku-5-5",
+    "claude-fable-5-2",
   }, nil)
 end
 

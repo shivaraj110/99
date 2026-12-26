@@ -29,21 +29,44 @@ describe("providers", function()
 
   describe("ClaudeCodeProvider", function()
     it("builds correct command with model", function()
-      local request = { model = "anthropic/claude-sonnet-4-5" }
+      local request = { model = "sonnet", tmp_file = "/some/dir/99-1" }
       local cmd =
         Providers.ClaudeCodeProvider._build_command(nil, "test query", request)
       eq({
         "claude",
-        "--dangerously-skip-permissions",
+        "--permission-mode",
+        "acceptEdits",
+        "--no-session-persistence",
+        "--add-dir",
+        "/some/dir",
         "--model",
-        "anthropic/claude-sonnet-4-5",
+        "sonnet",
         "--print",
         "test query",
       }, cmd)
     end)
 
     it("has correct default model", function()
-      eq("claude-sonnet-4-5", Providers.ClaudeCodeProvider._get_default_model())
+      eq("sonnet", Providers.ClaudeCodeProvider._get_default_model())
+    end)
+
+    it("removes the placeholder response file before the request", function()
+      local tmp_file = vim.fn.tempname()
+      vim.fn.writefile({}, tmp_file)
+
+      local exists_at_request = nil
+      local make_request = Providers.BaseProvider.make_request
+      Providers.BaseProvider.make_request = function()
+        exists_at_request = vim.uv.fs_stat(tmp_file) ~= nil
+      end
+      Providers.ClaudeCodeProvider:make_request(
+        "test query",
+        { model = "sonnet", tmp_file = tmp_file },
+        {}
+      )
+      Providers.BaseProvider.make_request = make_request
+
+      eq(false, exists_at_request)
     end)
   end)
 
@@ -114,7 +137,7 @@ describe("providers", function()
 
         _99.setup({ provider = Providers.ClaudeCodeProvider })
         local state = _99.__get_state()
-        eq("claude-sonnet-4-5", state.model)
+        eq("sonnet", state.model)
       end
     )
 

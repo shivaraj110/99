@@ -34,7 +34,7 @@ Referenced content is automatically resolved and injected into the AI context. R
 | Provider | CLI tool | Default model |
 |---|---|---|
 | `OpenCodeProvider` (default) | `opencode` | `opencode/claude-sonnet-4-5` |
-| `ClaudeCodeProvider` | `claude` | `claude-sonnet-4-5` |
+| `ClaudeCodeProvider` | `claude` | `sonnet` |
 | `CursorAgentProvider` | `cursor-agent` | `sonnet-4.5` |
 | `GeminiCLIProvider` | `gemini` | `auto` |
 
@@ -42,7 +42,17 @@ Referenced content is automatically resolved and injected into the AI context. R
 _99.setup({
     provider = _99.Providers.ClaudeCodeProvider,
     -- model is optional, overrides the provider's default
-    model = "claude-sonnet-4-5",
+    model = "sonnet",
+})
+```
+
+### Claude Code permissions
+`ClaudeCodeProvider` runs `claude` with `--permission-mode acceptEdits`: it can edit files in your cwd and `tmp_dir`. Anything else, such as shell commands, follows your own Claude Code permission settings and is denied if it would prompt. To allow more, use `provider_extra_args`:
+
+```lua
+_99.setup({
+    provider = _99.Providers.ClaudeCodeProvider,
+    provider_extra_args = { "--allowedTools", "Bash(npm test *)" },
 })
 ```
 
